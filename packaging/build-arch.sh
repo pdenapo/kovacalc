@@ -16,8 +16,9 @@ if [[ "${EUID}" -eq 0 ]]; then
   if ! id builder &>/dev/null; then
     useradd -m builder
   fi
-  # makepkg refuses to run as root
-  chown -R builder:builder "$ROOT/packaging/arch"
+  # makepkg refuses to run as root; builder needs write access to build outputs
+  chown -R builder:builder "$ROOT"
+  chmod -R a+rwX "$ROOT"
   su builder -c "export PATH='$PATH'; cd '$ROOT/packaging/arch' && makepkg -f --noextract --nodeps --noconfirm"
 else
   run_makepkg
