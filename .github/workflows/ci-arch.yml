@@ -1,0 +1,46 @@
+name: CI Arch
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-arch:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+
+    steps:
+      - name: Install system dependencies
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed base-devel git curl mpdecimal clang lld
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Kova 0.3.2
+        run: |
+          curl -fsSL -o /tmp/kova.tar.gz https://github.com/kovalang-org/kova/releases/download/v0.3.2/kova-linux-x86_64.tar.gz
+          mkdir -p /opt/kova
+          tar -xzf /tmp/kova.tar.gz -C /opt/kova --strip-components=1
+          echo "/opt/kova" >> "$GITHUB_PATH"
+
+      - name: Kova version
+        run: kova --version
+
+      - name: Check
+        run: kova check
+
+      - name: Test
+        run: kova test
+
+      - name: Build Arch package
+        run: ./packaging/build-arch.sh
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: kova-calc-arch-x86_64
+          path: packaging/dist/*.pkg.tar.*

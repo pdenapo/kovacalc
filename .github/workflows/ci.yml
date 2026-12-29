@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check-test-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmpdec-dev clang lld dpkg-dev
+
+      - name: Install Kova 0.3.2
+        run: |
+          curl -fsSL -o /tmp/kova.tar.gz https://github.com/kovalang-org/kova/releases/download/v0.3.2/kova-linux-x86_64.tar.gz
+          mkdir -p "$HOME/.local/kova"
+          tar -xzf /tmp/kova.tar.gz -C "$HOME/.local/kova" --strip-components=1
+          echo "$HOME/.local/kova" >> "$GITHUB_PATH"
+
+      - name: Kova version
+        run: kova --version
+
+      - name: Check
+        run: kova check
+
+      - name: Test
+        run: kova test
+
+      - name: Build Debian package
+        run: ./packaging/build-deb.sh
+
+      - name: Upload .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: kova-calc-deb-amd64
+          path: packaging/dist/*.deb

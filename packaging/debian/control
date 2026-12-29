@@ -1,0 +1,12 @@
+Package: kova-calc
+Version: 0.1.0
+Section: math
+Priority: optional
+Architecture: amd64
+Depends: libmpdec3 | libmpdec4
+Maintainer: Kova Calc Maintainers <maintainers@example.com>
+Description: Exact decimal terminal calculator written in Kova
+ kova_calc is a small terminal calculator that evaluates expressions using
+ exact decimal arithmetic via libmpdec (no floating point).
+ It includes a recursive-descent parser and a linenoise-based REPL with
+ history, variables, and built-in math functions.

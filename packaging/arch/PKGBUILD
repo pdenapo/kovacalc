@@ -1,0 +1,27 @@
+# Maintainer: Kova Calc Maintainers <maintainers@example.com>
+pkgname=kova-calc
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Exact decimal terminal calculator written in Kova (libmpdec)"
+arch=('x86_64')
+url="https://github.com/kovalang-org/kova_calc"
+license=('MIT')
+depends=('mpdecimal')
+makedepends=('clang' 'lld')
+source=()
+sha256sums=()
+
+pkgver() {
+  cd "$startdir/../.."
+  grep '^version' kova.toml | head -1 | sed 's/.*"\(.*\)".*/\1/'
+}
+
+build() {
+  cd "$startdir/../.."
+  kova build
+}
+
+package() {
+  cd "$startdir/../.."
+  install -Dm755 kova-out/dev/kova_calc "$pkgdir/usr/bin/kova-calc"
+}
