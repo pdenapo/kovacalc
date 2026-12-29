@@ -1,0 +1,25 @@
+pub struct SymTable {
+    vars: Map<String, Decimal>,
+}
+
+pub fn SymTable.new() SymTable {
+    return SymTable{ vars: Map<String, Decimal>.new() }
+}
+
+pub fn (st: mut SymTable)->set_var(name: String, value: own Decimal) ?Decimal {
+    // Store a copy, return the original value as the expression result.
+    let stored: ?Decimal = value.dup()
+    if stored == null {
+        return null
+    }
+    st.vars->put(name.clone(), own stored)
+    return value
+}
+
+pub fn (st: SymTable).get_var(name: String) ?Decimal {
+    let v: ?Decimal = st.vars.get(name)
+    if v == null {
+        return null
+    }
+    return v.dup()
+}

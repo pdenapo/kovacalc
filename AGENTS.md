@@ -20,9 +20,11 @@ Guidance for agents working on this repository.
 ├── kova.toml                   # package manifest and C build/link config
 ├── src/
 │   ├── main.kova               # REPL entry point (linenoise, history, command loop)
-│   ├── decimal.kova            # libmpdec wrapper (DecCtx, Decimal handle, arithmetic)
+│   ├── decimal.kova            # libmpdec wrapper (DecCtx, Decimal handle, arithmetic, math funcs)
+│   ├── symbols.kova            # symbol table for variables
 │   ├── parser.kova             # recursive-descent parser + CalcError + eval_expr
-│   └── main.test.kova          # tests (run with `kova test`)
+│   ├── calc.test.kova          # calculator/parser tests
+│   └── main.test.kova          # basic test
 └── vendor/
     └── linenoise/              # vendored linenoise (C source compiled via kova.toml)
 ```
@@ -70,15 +72,18 @@ C interop is declared through `c.h` and configured in `kova.toml`:
 - Operations return `?Decimal` (`null` on allocation/operation error, e.g. division by zero or invalid mpdec status). The parser maps these to `CalcError.Eval`.
 - **Do not use floats** for calculator values; keep all numeric evaluation in mpdec.
 
-## Parser
+## Parser / symbols
 
-`eval_expr` (in `src/parser.kova`) parses and evaluates a `String` expression into `Decimal!CalcError` using a recursive-descent parser:
+`eval_expr` (in `src/parser.kova`) parses and evaluates a `String` expression into `Decimal!CalcError` using a recursive-descent parser, with a mutable `SymTable` (`src/symbols.kova`) for variables:
 
-1. `parse_expr`  : `+` / `-` (lowest precedence, left-associative)
-2. `parse_term`  : `*` / `/` (left-associative)
-3. `parse_power` : `^` (right-associative, e.g. `2^3^2 == 2^(3^2)`)
-4. `parse_unary` : unary `+` / `-`
-5. `parse_primary`: decimal number literal or parenthesized expression
+1. Top-level assignment: `name := expr` (stores a copy in the symbol table, returns the assigned value)
+2. `parse_expr`  : `+` / `-` (lowest precedence, left-associative)
+3. `parse_term`  : `*` / `/` (left-associative)
+4. `parse_power` : `^` (right-associative, e.g. `2^3^2 == 2^(3^2)`)
+5. `parse_unary` : unary `+` / `-`
+6. `parse_primary`: number literal, variable, function call `name(expr)`, or parenthesized expression
+
+Built-in functions are dispatched by name in `dec_apply_func` (`src/decimal.kova`): `abs`, `sqrt`, `ln`/`log`, `log10`, `exp`, `sin`, `cos`, `tan` (trig uses decimal Taylor series with range reduction).
 
 `CalcError` implements `std::Error` and `std::Format` for user-facing messages.
 

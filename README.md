@@ -8,6 +8,8 @@ It evaluates expressions with **exact decimal arithmetic** using [libmpdec](http
 
 - Exact decimal calculations (libmpdec), not binary floating point.
 - Recursive-descent expression parser with standard operator precedence.
+- Variables with assignment syntax: `x := 2`, `x := x + 1` (assignment returns the new value).
+- Built-in functions: `abs`, `sqrt`, `ln`, `log` (natural log), `log10`, `exp`, `sin`, `cos`, `tan`.
 - Interactive REPL with line editing and persistent history (`.kova_calc_history`).
 - Supported operators: `+`, `-`, `*`, `/`, `^` (power), unary `+`/`-`, and parentheses.
 - Clear error messages for invalid input and evaluation errors (e.g. division by zero).
@@ -54,10 +56,16 @@ kova_calc (decimal, libmpdec). Type 'help' for help, Ctrl-D to quit.
 27
 > 2^3^2
 512
-> 10 / 4
-2.5
-> -3 + 5
+> x := 2
 2
+> x := x + 1
+3
+> (x + 1) ^ 3
+64
+> sqrt(9)
+3
+> abs(-5)
+5
 > quit
 ```
 

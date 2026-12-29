@@ -29,8 +29,22 @@ pub fn (dc: mut DecCtx)->set_prec(prec: i64) {
 }
 
 fn mpd_status_ok(status: u32) bool {
-    // 0 means no error/condition.
-    return status == 0
+    // Ignore informational conditions (Inexact, Rounded, Clamped, Subnormal). Treat real errors as
+    // failure.
+    let errors: u32 = (
+        0x00000002
+        + 0x00000004
+        + 0x00000008
+        + 0x00000010
+        + 0x00000020
+        + 0x00000080
+        + 0x00000100
+        + 0x00000200
+        + 0x00000400
+        + 0x00000800
+        + 0x00004000
+    )
+    return (status & errors) == 0
 }
 
 #c(never_blocks)
@@ -64,6 +78,15 @@ pub fn Decimal.from_i64(value: i64, dc: mut DecCtx) ?Decimal {
     c::mpd_qset_i64(raw, value, dc.ctx, mut status)
     if !mpd_status_ok(status) {
         c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).dup() ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_qncopy(a.raw)
+    if raw == null {
         return null
     }
     return Decimal{ raw: raw }
@@ -134,6 +157,81 @@ pub fn (a: Decimal).pow(b: Decimal, dc: mut DecCtx) ?Decimal {
 }
 
 #c(never_blocks)
+pub fn (a: Decimal).abs_val(dc: mut DecCtx) ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
+    if raw == null {
+        return null
+    }
+    var status: u32 = 0
+    c::mpd_qabs(raw, a.raw, dc.ctx, mut status)
+    if !mpd_status_ok(status) {
+        c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).sqrt(dc: mut DecCtx) ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
+    if raw == null {
+        return null
+    }
+    var status: u32 = 0
+    c::mpd_qsqrt(raw, a.raw, dc.ctx, mut status)
+    if !mpd_status_ok(status) {
+        c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).ln(dc: mut DecCtx) ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
+    if raw == null {
+        return null
+    }
+    var status: u32 = 0
+    c::mpd_qln(raw, a.raw, dc.ctx, mut status)
+    if !mpd_status_ok(status) {
+        c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).log10(dc: mut DecCtx) ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
+    if raw == null {
+        return null
+    }
+    var status: u32 = 0
+    c::mpd_qlog10(raw, a.raw, dc.ctx, mut status)
+    if !mpd_status_ok(status) {
+        c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).exp(dc: mut DecCtx) ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
+    if raw == null {
+        return null
+    }
+    var status: u32 = 0
+    c::mpd_qexp(raw, a.raw, dc.ctx, mut status)
+    if !mpd_status_ok(status) {
+        c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
 pub fn (a: Decimal).neg(dc: mut DecCtx) ?Decimal {
     let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
     if raw == null {
@@ -151,4 +249,237 @@ pub fn (a: Decimal).neg(dc: mut DecCtx) ?Decimal {
 #c(never_blocks)
 fn (d: mut Decimal)->cleanup() {
     c::mpd_del(d.raw)
+}
+
+fn dec_from_str(s: String, dc: mut DecCtx) ?Decimal {
+    return Decimal.from_string(s, mut dc)
+}
+
+fn dec_int(n: i64, dc: mut DecCtx) ?Decimal {
+    return Decimal.from_i64(n, mut dc)
+}
+
+#c(never_blocks)
+fn (a: Decimal).cmp_dec(b: Decimal) i32 {
+    var status: u32 = 0
+    let r: i32 = c::mpd_qcmp(a.raw, b.raw, mut status)
+    return r
+}
+
+fn (a: Decimal).is_gt(b: Decimal) bool {
+    return a.cmp_dec(b) == 1
+}
+
+fn (a: Decimal).is_lt(b: Decimal) bool {
+    return a.cmp_dec(b) == -1
+}
+
+fn (dc: mut DecCtx)->pi() ?Decimal {
+    return dec_from_str(
+        "3.141592653589793238462643383279502884197169399375105820974944".clone(),
+        mut dc,
+    )
+}
+
+fn (x: own Decimal).mod_2pi(dc: mut DecCtx) ?Decimal {
+    let two_pi_r: ?Decimal = dc->pi()
+    if two_pi_r == null {
+        return null
+    }
+    let two: ?Decimal = dec_int(2, mut dc)
+    if two == null {
+        return null
+    }
+    let two_pi: ?Decimal = two_pi_r.mul(two, mut dc)
+    if two_pi == null {
+        return null
+    }
+    let pi: ?Decimal = dc->pi()
+    if pi == null {
+        return null
+    }
+    var v: Decimal = own x
+    for {
+        if v.is_gt(pi) {
+            let subbed: ?Decimal = v.sub(two_pi, mut dc)
+            if subbed == null {
+                return null
+            }
+            v = own subbed
+        } else {
+            break
+        }
+    }
+    let neg_pi: ?Decimal = pi.neg(mut dc)
+    if neg_pi == null {
+        return null
+    }
+    for {
+        if v.is_lt(neg_pi) {
+            let added: ?Decimal = v.add(two_pi, mut dc)
+            if added == null {
+                return null
+            }
+            v = own added
+        } else {
+            break
+        }
+    }
+    return v
+}
+
+fn (x: own Decimal).sin(dc: mut DecCtx) ?Decimal {
+    let xr: ?Decimal = (own x).mod_2pi(mut dc)
+    if xr == null {
+        return null
+    }
+    let term0: ?Decimal = xr.dup()
+    if term0 == null {
+        return null
+    }
+    var term: Decimal = own term0
+    let sum0: ?Decimal = xr.dup()
+    if sum0 == null {
+        return null
+    }
+    var sumv: Decimal = own sum0
+    let x2: ?Decimal = xr.mul(xr, mut dc)
+    if x2 == null {
+        return null
+    }
+    var k: i64 = 1
+    for k <= 25 {
+        let neg_term: ?Decimal = term.neg(mut dc)
+        if neg_term == null {
+            return null
+        }
+        let t1: ?Decimal = neg_term.mul(x2, mut dc)
+        if t1 == null {
+            return null
+        }
+        let denom_n: i64 = (2 * k) * (2 * k + 1)
+        let denom: ?Decimal = dec_int(denom_n, mut dc)
+        if denom == null {
+            return null
+        }
+        let t2: ?Decimal = t1.div(denom, mut dc)
+        if t2 == null {
+            return null
+        }
+        term = own t2
+        let next_sum: ?Decimal = sumv.add(term, mut dc)
+        if next_sum == null {
+            return null
+        }
+        sumv = own next_sum
+        k = k + 1
+    }
+    return sumv
+}
+
+fn (x: own Decimal).cos(dc: mut DecCtx) ?Decimal {
+    let xr: ?Decimal = (own x).mod_2pi(mut dc)
+    if xr == null {
+        return null
+    }
+    let one: ?Decimal = dec_int(1, mut dc)
+    if one == null {
+        return null
+    }
+    var term: Decimal = own one
+    let sum0: ?Decimal = term.dup()
+    if sum0 == null {
+        return null
+    }
+    var sumv: Decimal = own sum0
+    let x2: ?Decimal = xr.mul(xr, mut dc)
+    if x2 == null {
+        return null
+    }
+    var k: i64 = 1
+    for k <= 25 {
+        let neg_term: ?Decimal = term.neg(mut dc)
+        if neg_term == null {
+            return null
+        }
+        let t1: ?Decimal = neg_term.mul(x2, mut dc)
+        if t1 == null {
+            return null
+        }
+        let denom_n: i64 = (2 * k - 1) * (2 * k)
+        let denom: ?Decimal = dec_int(denom_n, mut dc)
+        if denom == null {
+            return null
+        }
+        let t2: ?Decimal = t1.div(denom, mut dc)
+        if t2 == null {
+            return null
+        }
+        term = own t2
+        let next_sum: ?Decimal = sumv.add(term, mut dc)
+        if next_sum == null {
+            return null
+        }
+        sumv = own next_sum
+        k = k + 1
+    }
+    return sumv
+}
+
+pub fn (x: own Decimal).tan(dc: mut DecCtx) ?Decimal {
+    let xc: ?Decimal = x.dup()
+    if xc == null {
+        return null
+    }
+    let s: ?Decimal = (own x).sin(mut dc)
+    if s == null {
+        return null
+    }
+    let c: ?Decimal = (own xc).cos(mut dc)
+    if c == null {
+        return null
+    }
+    return s.div(c, mut dc)
+}
+
+pub fn is_builtin(name: String) bool {
+    return (
+        name == "abs"
+        || name == "sqrt"
+        || name == "ln"
+        || name == "log"
+        || name == "log10"
+        || name == "exp"
+        || name == "sin"
+        || name == "cos"
+        || name == "tan"
+    )
+}
+
+pub fn dec_apply_func(name: String, arg: own Decimal, dc: mut DecCtx) ?Decimal {
+    if name == "abs" {
+        return arg.abs_val(mut dc)
+    }
+    if name == "sqrt" {
+        return arg.sqrt(mut dc)
+    }
+    if name == "ln" || name == "log" {
+        return arg.ln(mut dc)
+    }
+    if name == "log10" {
+        return arg.log10(mut dc)
+    }
+    if name == "exp" {
+        return arg.exp(mut dc)
+    }
+    if name == "sin" {
+        return (own arg).sin(mut dc)
+    }
+    if name == "cos" {
+        return (own arg).cos(mut dc)
+    }
+    if name == "tan" {
+        return (own arg).tan(mut dc)
+    }
+    return null
 }

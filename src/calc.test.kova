@@ -1,7 +1,7 @@
 import std::testing
 
-fn eval_ok(expr: String, dc: mut DecCtx) String {
-    let r: Decimal!CalcError = eval_expr(expr, mut dc)
+fn eval_ok(expr: String, dc: mut DecCtx, st: mut SymTable) String {
+    let r: Decimal!CalcError = eval_expr(expr, mut dc, mut st)
     if r.error != null {
         panic("eval_ok: unexpected error")
     }
@@ -12,67 +12,105 @@ fn eval_ok(expr: String, dc: mut DecCtx) String {
     return text
 }
 
-fn eval_fails(expr: String, dc: mut DecCtx) bool {
-    let r: Decimal!CalcError = eval_expr(expr, mut dc)
+fn eval_fails(expr: String, dc: mut DecCtx, st: mut SymTable) bool {
+    let r: Decimal!CalcError = eval_expr(expr, mut dc, mut st)
     return r.error != null
 }
 
 test "exact decimal addition" {
     var dc = DecCtx.new()
-    testing::expect(eval_ok("0.1+0.2".clone(), mut dc) == "0.3")
+    var st = SymTable.new()
+    testing::expect(eval_ok("0.1+0.2".clone(), mut dc, mut st) == "0.3")
 }
 
 test "precedence multiplication before addition" {
     var dc = DecCtx.new()
-    testing::expect(eval_ok("0.1+0.2*0.3".clone(), mut dc) == "0.16")
+    var st = SymTable.new()
+    testing::expect(eval_ok("0.1+0.2*0.3".clone(), mut dc, mut st) == "0.16")
 }
 
 test "parentheses override precedence" {
     var dc = DecCtx.new()
-    testing::expect(eval_ok("(1+2)*3".clone(), mut dc) == "9")
-    testing::expect(eval_ok("(0.1+0.2)*10".clone(), mut dc) == "3.0")
+    var st = SymTable.new()
+    testing::expect(eval_ok("(1+2)*3".clone(), mut dc, mut st) == "9")
+    testing::expect(eval_ok("(0.1+0.2)*10".clone(), mut dc, mut st) == "3.0")
 }
 
 test "power" {
     var dc = DecCtx.new()
-    testing::expect(eval_ok("(1+2)^3".clone(), mut dc) == "27")
-    testing::expect(eval_ok("2^10".clone(), mut dc) == "1024")
+    var st = SymTable.new()
+    testing::expect(eval_ok("(1+2)^3".clone(), mut dc, mut st) == "27")
+    testing::expect(eval_ok("2^10".clone(), mut dc, mut st) == "1024")
 }
 
 test "power is right associative" {
     var dc = DecCtx.new()
-    testing::expect(eval_ok("2^3^2".clone(), mut dc) == "512")
+    var st = SymTable.new()
+    testing::expect(eval_ok("2^3^2".clone(), mut dc, mut st) == "512")
 }
 
 test "unary minus and plus" {
     var dc = DecCtx.new()
-    testing::expect(eval_ok("-3+5".clone(), mut dc) == "2")
-    testing::expect(eval_ok("-(1+2)".clone(), mut dc) == "-3")
-    testing::expect(eval_ok("+5".clone(), mut dc) == "5")
+    var st = SymTable.new()
+    testing::expect(eval_ok("-3+5".clone(), mut dc, mut st) == "2")
+    testing::expect(eval_ok("-(1+2)".clone(), mut dc, mut st) == "-3")
+    testing::expect(eval_ok("+5".clone(), mut dc, mut st) == "5")
 }
 
 test "division is exact decimal" {
     var dc = DecCtx.new()
-    testing::expect(eval_ok("10/4".clone(), mut dc) == "2.5")
-    testing::expect(eval_ok("1/8".clone(), mut dc) == "0.125")
+    var st = SymTable.new()
+    testing::expect(eval_ok("10/4".clone(), mut dc, mut st) == "2.5")
+    testing::expect(eval_ok("1/8".clone(), mut dc, mut st) == "0.125")
 }
 
 test "complex expression" {
     var dc = DecCtx.new()
-    testing::expect(eval_ok("5*(2+3)-4/2".clone(), mut dc) == "23")
-    testing::expect(eval_ok("((1.5+2.5)*2)^2".clone(), mut dc) == "64.00")
+    var st = SymTable.new()
+    testing::expect(eval_ok("5*(2+3)-4/2".clone(), mut dc, mut st) == "23")
+    testing::expect(eval_ok("((1.5+2.5)*2)^2".clone(), mut dc, mut st) == "64.00")
 }
 
 test "whitespace is ignored" {
     var dc = DecCtx.new()
-    testing::expect(eval_ok("  1  +   2 *  3  ".clone(), mut dc) == "7")
+    var st = SymTable.new()
+    testing::expect(eval_ok("  1  +   2 *  3  ".clone(), mut dc, mut st) == "7")
+}
+
+test "variables assignment and use" {
+    var dc = DecCtx.new()
+    var st = SymTable.new()
+    testing::expect(eval_ok("x:=2".clone(), mut dc, mut st) == "2")
+    testing::expect(eval_ok("x".clone(), mut dc, mut st) == "2")
+    testing::expect(eval_ok("x:=x+1".clone(), mut dc, mut st) == "3")
+    testing::expect(eval_ok("(x+1)^3".clone(), mut dc, mut st) == "64")
+}
+
+test "functions" {
+    var dc = DecCtx.new()
+    var st = SymTable.new()
+    testing::expect(eval_ok("abs(-5)".clone(), mut dc, mut st) == "5")
+    testing::expect(eval_ok("sqrt(9)".clone(), mut dc, mut st) == "3")
+    testing::expect(eval_ok("log10(1000)".clone(), mut dc, mut st) == "3")
+    testing::expect(eval_ok("exp(0)".clone(), mut dc, mut st) == "1")
+    testing::expect(eval_ok("ln(1)".clone(), mut dc, mut st) == "0")
+}
+
+test "trig functions" {
+    var dc = DecCtx.new()
+    var st = SymTable.new()
+    testing::expect(eval_ok("sin(0)".clone(), mut dc, mut st) == "0")
+    testing::expect(eval_ok("cos(0)".clone(), mut dc, mut st) == "1")
+    testing::expect(eval_ok("tan(0)".clone(), mut dc, mut st) == "0")
 }
 
 test "errors" {
     var dc = DecCtx.new()
-    testing::expect(eval_fails("1/0".clone(), mut dc))
-    testing::expect(eval_fails("(1+2".clone(), mut dc))
-    testing::expect(eval_fails("2+3)".clone(), mut dc))
-    testing::expect(eval_fails("hello".clone(), mut dc))
-    testing::expect(eval_fails("".clone(), mut dc))
+    var st = SymTable.new()
+    testing::expect(eval_fails("1/0".clone(), mut dc, mut st))
+    testing::expect(eval_fails("(1+2".clone(), mut dc, mut st))
+    testing::expect(eval_fails("2+3)".clone(), mut dc, mut st))
+    testing::expect(eval_fails("hello".clone(), mut dc, mut st))
+    testing::expect(eval_fails("".clone(), mut dc, mut st))
+    testing::expect(eval_fails("nope(1)".clone(), mut dc, mut st))
 }

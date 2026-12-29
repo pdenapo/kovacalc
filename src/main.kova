@@ -48,11 +48,14 @@ fn history_save(path: String) {
 fn print_help(io: std::Io) !std::IoError {
     try stdout::print("kova_calc - decimal calculator\n", io)
     try stdout::print("Operators: + - * / ^  (and parentheses)\n", io)
+    try stdout::print("Assignment: x := expr  (stores variable, returns value)\n", io)
+    try stdout::print("Functions: abs sqrt ln log log10 exp sin cos tan\n", io)
     try stdout::print("Commands: help, quit, exit\n", io)
 }
 
 fn main(io: std::Io) !std::IoError {
     var dc = DecCtx.new()
+    var st = SymTable.new()
     let hist = ".kova_calc_history"
     history_load(hist)
 
@@ -82,7 +85,7 @@ fn main(io: std::Io) !std::IoError {
 
         history_add(line)
 
-        let result: Decimal!CalcError = eval_expr(trimmed.clone(), mut dc)
+        let result: Decimal!CalcError = eval_expr(trimmed.clone(), mut dc, mut st)
         if result.error == null {
             let text: ?String = result.to_sci()
             if text == null {
