@@ -1,0 +1,6 @@
+name = "kova_calc"
+version = "0.1.0"
+
+[c]
+libs = ["mpdec", "m"]
+sources = ["vendor/linenoise/linenoise.c"]

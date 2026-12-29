@@ -1,0 +1,78 @@
+import std::testing
+
+fn eval_ok(expr: String, dc: mut DecCtx) String {
+    let r: Decimal!CalcError = eval_expr(expr, mut dc)
+    if r.error != null {
+        panic("eval_ok: unexpected error")
+    }
+    let text: ?String = r.to_sci()
+    if text == null {
+        panic("eval_ok: could not format result")
+    }
+    return text
+}
+
+fn eval_fails(expr: String, dc: mut DecCtx) bool {
+    let r: Decimal!CalcError = eval_expr(expr, mut dc)
+    return r.error != null
+}
+
+test "exact decimal addition" {
+    var dc = DecCtx.new()
+    testing::expect(eval_ok("0.1+0.2".clone(), mut dc) == "0.3")
+}
+
+test "precedence multiplication before addition" {
+    var dc = DecCtx.new()
+    testing::expect(eval_ok("0.1+0.2*0.3".clone(), mut dc) == "0.16")
+}
+
+test "parentheses override precedence" {
+    var dc = DecCtx.new()
+    testing::expect(eval_ok("(1+2)*3".clone(), mut dc) == "9")
+    testing::expect(eval_ok("(0.1+0.2)*10".clone(), mut dc) == "3.0")
+}
+
+test "power" {
+    var dc = DecCtx.new()
+    testing::expect(eval_ok("(1+2)^3".clone(), mut dc) == "27")
+    testing::expect(eval_ok("2^10".clone(), mut dc) == "1024")
+}
+
+test "power is right associative" {
+    var dc = DecCtx.new()
+    testing::expect(eval_ok("2^3^2".clone(), mut dc) == "512")
+}
+
+test "unary minus and plus" {
+    var dc = DecCtx.new()
+    testing::expect(eval_ok("-3+5".clone(), mut dc) == "2")
+    testing::expect(eval_ok("-(1+2)".clone(), mut dc) == "-3")
+    testing::expect(eval_ok("+5".clone(), mut dc) == "5")
+}
+
+test "division is exact decimal" {
+    var dc = DecCtx.new()
+    testing::expect(eval_ok("10/4".clone(), mut dc) == "2.5")
+    testing::expect(eval_ok("1/8".clone(), mut dc) == "0.125")
+}
+
+test "complex expression" {
+    var dc = DecCtx.new()
+    testing::expect(eval_ok("5*(2+3)-4/2".clone(), mut dc) == "23")
+    testing::expect(eval_ok("((1.5+2.5)*2)^2".clone(), mut dc) == "64.00")
+}
+
+test "whitespace is ignored" {
+    var dc = DecCtx.new()
+    testing::expect(eval_ok("  1  +   2 *  3  ".clone(), mut dc) == "7")
+}
+
+test "errors" {
+    var dc = DecCtx.new()
+    testing::expect(eval_fails("1/0".clone(), mut dc))
+    testing::expect(eval_fails("(1+2".clone(), mut dc))
+    testing::expect(eval_fails("2+3)".clone(), mut dc))
+    testing::expect(eval_fails("hello".clone(), mut dc))
+    testing::expect(eval_fails("".clone(), mut dc))
+}

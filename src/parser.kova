@@ -1,0 +1,245 @@
+import std
+
+pub enum CalcError implements std::Error, std::Format {
+    Empty,
+    BadChar {
+        ch: u8,
+    },
+    BadNumber,
+    UnexpectedEnd,
+    UnmatchedParen,
+    TrailingInput,
+    Eval,
+}
+
+pub fn (e: CalcError).format(out: mut String) {
+    match e {
+        CalcError.Empty => out->append("empty expression")
+        CalcError.BadChar => {
+            var s = ""
+            s->push(e.ch)
+            out->append("unexpected character: '${s}'")
+        }
+        CalcError.BadNumber => out->append("invalid number")
+        CalcError.UnexpectedEnd => out->append("unexpected end of expression")
+        CalcError.UnmatchedParen => out->append("unmatched ')'")
+        CalcError.TrailingInput => out->append("trailing input")
+        CalcError.Eval => out->append("evaluation error (division by zero or invalid operation)")
+    }
+}
+
+struct Parser {
+    src: String,
+    pos: usize,
+}
+
+fn Parser.new(src: own String) Parser {
+    return Parser{ src: own src, pos: 0 }
+}
+
+fn (p: Parser).peek() ?u8 {
+    return p.src.get(p.pos)
+}
+
+fn (p: mut Parser)->advance() {
+    if p.pos < p.src.len() {
+        p.pos = p.pos + 1
+    }
+}
+
+fn (p: mut Parser)->skip_spaces() {
+    for p.peek() != null {
+        let ch: ?u8 = p.peek()
+        if ch == null {
+            return
+        }
+        if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' {
+            p->advance()
+        } else {
+            return
+        }
+    }
+}
+
+fn is_digit(ch: u8) bool {
+    return ch >= '0' && ch <= '9'
+}
+
+fn (p: mut Parser)->parse_number(dc: mut DecCtx) Decimal!CalcError {
+    let start: usize = p.pos
+    var saw_digit = false
+    var saw_dot = false
+
+    for p.peek() != null {
+        let ch: ?u8 = p.peek()
+        if ch == null {
+            break
+        }
+        if is_digit(ch) {
+            saw_digit = true
+            p->advance()
+        } else if ch == '.' {
+            if saw_dot {
+                break
+            }
+            saw_dot = true
+            p->advance()
+        } else {
+            break
+        }
+    }
+
+    if !saw_digit {
+        return CalcError.BadNumber
+    }
+
+    let text: String = p.src[start..<p.pos].clone()
+    let val: ?Decimal = Decimal.from_string(text, mut dc)
+    if val == null {
+        return CalcError.BadNumber
+    }
+    return val
+}
+
+fn (p: mut Parser)->parse_primary(dc: mut DecCtx) Decimal!CalcError {
+    p->skip_spaces()
+    let ch: ?u8 = p.peek()
+    if ch == null {
+        return CalcError.UnexpectedEnd
+    }
+    if is_digit(ch) || ch == '.' {
+        return try p->parse_number(mut dc)
+    }
+    if ch == '(' {
+        p->advance()
+        let inner: Decimal = try p->parse_expr(mut dc)
+        p->skip_spaces()
+        let end: ?u8 = p.peek()
+        if end == null || end != ')' {
+            return CalcError.UnexpectedEnd
+        }
+        p->advance()
+        return inner
+    }
+    return CalcError.BadChar{ ch: ch }
+}
+
+fn (p: mut Parser)->parse_unary(dc: mut DecCtx) Decimal!CalcError {
+    p->skip_spaces()
+    let ch: ?u8 = p.peek()
+    if ch == null {
+        return CalcError.UnexpectedEnd
+    }
+    if ch == '+' {
+        p->advance()
+        return try p->parse_unary(mut dc)
+    }
+    if ch == '-' {
+        p->advance()
+        let inner: Decimal = try p->parse_unary(mut dc)
+        let neg: ?Decimal = inner.neg(mut dc)
+        if neg == null {
+            return CalcError.Eval
+        }
+        return neg
+    }
+    return try p->parse_primary(mut dc)
+}
+
+fn (p: mut Parser)->parse_power(dc: mut DecCtx) Decimal!CalcError {
+    let left: Decimal = try p->parse_unary(mut dc)
+    p->skip_spaces()
+    let ch: ?u8 = p.peek()
+    if ch == null {
+        return left
+    }
+    if ch == '^' {
+        p->advance()
+        // Right-associative: parse power on the right.
+        let right: Decimal = try p->parse_power(mut dc)
+        let out: ?Decimal = left.pow(right, mut dc)
+        if out == null {
+            return CalcError.Eval
+        }
+        return out
+    }
+    return left
+}
+
+fn (p: mut Parser)->parse_term(dc: mut DecCtx) Decimal!CalcError {
+    var left: Decimal = try p->parse_power(mut dc)
+    for {
+        p->skip_spaces()
+        let ch: ?u8 = p.peek()
+        if ch == null {
+            return left
+        }
+        if ch == '*' {
+            p->advance()
+            let right: Decimal = try p->parse_power(mut dc)
+            let out: ?Decimal = left.mul(right, mut dc)
+            if out == null {
+                return CalcError.Eval
+            }
+            left = own out
+        } else if ch == '/' {
+            p->advance()
+            let right: Decimal = try p->parse_power(mut dc)
+            let out: ?Decimal = left.div(right, mut dc)
+            if out == null {
+                return CalcError.Eval
+            }
+            left = own out
+        } else {
+            return left
+        }
+    }
+}
+
+fn (p: mut Parser)->parse_expr(dc: mut DecCtx) Decimal!CalcError {
+    var left: Decimal = try p->parse_term(mut dc)
+    for {
+        p->skip_spaces()
+        let ch: ?u8 = p.peek()
+        if ch == null {
+            return left
+        }
+        if ch == '+' {
+            p->advance()
+            let right: Decimal = try p->parse_term(mut dc)
+            let out: ?Decimal = left.add(right, mut dc)
+            if out == null {
+                return CalcError.Eval
+            }
+            left = own out
+        } else if ch == '-' {
+            p->advance()
+            let right: Decimal = try p->parse_term(mut dc)
+            let out: ?Decimal = left.sub(right, mut dc)
+            if out == null {
+                return CalcError.Eval
+            }
+            left = own out
+        } else {
+            return left
+        }
+    }
+}
+
+pub fn eval_expr(src: String, dc: mut DecCtx) Decimal!CalcError {
+    var p = Parser.new(src.clone())
+    p->skip_spaces()
+    if p.peek() == null {
+        return CalcError.Empty
+    }
+    let value: Decimal = try p->parse_expr(mut dc)
+    p->skip_spaces()
+    let tail: ?u8 = p.peek()
+    if tail != null {
+        if tail == ')' {
+            return CalcError.UnmatchedParen
+        }
+        return CalcError.BadChar{ ch: tail }
+    }
+    return value
+}

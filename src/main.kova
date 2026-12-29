@@ -1,0 +1,101 @@
+import c
+import std
+import std::ptr
+import std::stdout
+
+#c(never_blocks)
+fn read_line(prompt: String) ?String {
+    let cprompt: ?ptr::CString = ptr::CString.from(prompt.clone())
+    if cprompt == null {
+        return null
+    }
+    let raw: ?Ptr<u8> = c::linenoise(cprompt)
+    if raw == null {
+        return null
+    }
+    let line: ?String = ptr::read_string(raw)
+    c::linenoiseFree(raw)
+    return line
+}
+
+#c(never_blocks)
+fn history_add(line: String) {
+    let cstr: ?ptr::CString = ptr::CString.from(line.clone())
+    if cstr == null {
+        return
+    }
+    c::linenoiseHistoryAdd(cstr)
+}
+
+#c(never_blocks)
+fn history_load(path: String) {
+    let cstr: ?ptr::CString = ptr::CString.from(path.clone())
+    if cstr == null {
+        return
+    }
+    c::linenoiseHistoryLoad(cstr)
+}
+
+#c(never_blocks)
+fn history_save(path: String) {
+    let cstr: ?ptr::CString = ptr::CString.from(path.clone())
+    if cstr == null {
+        return
+    }
+    c::linenoiseHistorySave(cstr)
+}
+
+fn print_help(io: std::Io) !std::IoError {
+    try stdout::print("kova_calc - decimal calculator\n", io)
+    try stdout::print("Operators: + - * / ^  (and parentheses)\n", io)
+    try stdout::print("Commands: help, quit, exit\n", io)
+}
+
+fn main(io: std::Io) !std::IoError {
+    var dc = DecCtx.new()
+    let hist = ".kova_calc_history"
+    history_load(hist)
+
+    try stdout::print("kova_calc (decimal, libmpdec). Type 'help' for help, Ctrl-D to quit.\n", io)
+
+    for {
+        let line_opt: ?String = read_line("> ")
+        if line_opt == null {
+            try stdout::print("\n", io)
+            break
+        }
+        let line: String = line_opt
+        let trimmed: String = line.trim()
+        if trimmed.len() == 0 {
+            continue
+        }
+
+        if trimmed == "quit" || trimmed == "exit" {
+            history_add(line)
+            break
+        }
+        if trimmed == "help" {
+            history_add(line)
+            try print_help(io)
+            continue
+        }
+
+        history_add(line)
+
+        let result: Decimal!CalcError = eval_expr(trimmed.clone(), mut dc)
+        if result.error == null {
+            let text: ?String = result.to_sci()
+            if text == null {
+                try stdout::print("error: could not format result\n", io)
+            } else {
+                try stdout::print("${text}\n", io)
+            }
+        } else {
+            var msg = ""
+            result.error.format(mut msg)
+            try stdout::print("error: ${msg}\n", io)
+        }
+    }
+
+    history_save(hist)
+}

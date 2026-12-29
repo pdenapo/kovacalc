@@ -1,0 +1,154 @@
+import c
+import std
+import std::ptr
+
+// A decimal number backed by libmpdec. It owns an mpd_t on the C heap.
+pub struct Decimal implements std::Cleanup {
+    raw: Ptr<c::mpd_t>,
+}
+
+// The calculation context (precision, rounding, status).
+pub struct DecCtx {
+    ctx: c::mpd_context_t,
+}
+
+#c(never_blocks)
+pub fn DecCtx.new() DecCtx {
+    var ctx = c::mpd_context_t.zero()
+    c::mpd_defaultcontext(mut ctx)
+    // Use a generous precision for a desk calculator.
+    c::mpd_qsetprec(mut ctx, 50)
+    // Don't trap; we report status ourselves.
+    c::mpd_qsettraps(mut ctx, 0)
+    return DecCtx{ ctx: ctx }
+}
+
+#c(never_blocks)
+pub fn (dc: mut DecCtx)->set_prec(prec: i64) {
+    c::mpd_qsetprec(mut dc.ctx, prec)
+}
+
+fn mpd_status_ok(status: u32) bool {
+    // 0 means no error/condition.
+    return status == 0
+}
+
+#c(never_blocks)
+pub fn Decimal.from_string(text: String, dc: mut DecCtx) ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
+    if raw == null {
+        return null
+    }
+    // mpd_qset_string needs a NUL-terminated C string.
+    let cstr: ?ptr::CString = ptr::CString.from(text.clone())
+    if cstr == null {
+        c::mpd_del(raw)
+        return null
+    }
+    var status: u32 = 0
+    c::mpd_qset_string(raw, cstr, dc.ctx, mut status)
+    if !mpd_status_ok(status) {
+        c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
+pub fn Decimal.from_i64(value: i64, dc: mut DecCtx) ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
+    if raw == null {
+        return null
+    }
+    var status: u32 = 0
+    c::mpd_qset_i64(raw, value, dc.ctx, mut status)
+    if !mpd_status_ok(status) {
+        c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).to_sci() ?String {
+    let cstr: ?Ptr<u8> = c::mpd_to_sci(a.raw, 1)
+    if cstr == null {
+        return null
+    }
+    let out: ?String = ptr::read_string(cstr)
+    c::mpd_free_str(cstr)
+    return out
+}
+
+#c(never_blocks)
+fn (a: Decimal).binary_op(b: Decimal, dc: mut DecCtx, op: u8) ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
+    if raw == null {
+        return null
+    }
+    var status: u32 = 0
+    if op == '+' {
+        c::mpd_qadd(raw, a.raw, b.raw, dc.ctx, mut status)
+    } else if op == '-' {
+        c::mpd_qsub(raw, a.raw, b.raw, dc.ctx, mut status)
+    } else if op == '*' {
+        c::mpd_qmul(raw, a.raw, b.raw, dc.ctx, mut status)
+    } else if op == '/' {
+        c::mpd_qdiv(raw, a.raw, b.raw, dc.ctx, mut status)
+    } else if op == '^' {
+        c::mpd_qpow(raw, a.raw, b.raw, dc.ctx, mut status)
+    } else {
+        c::mpd_del(raw)
+        return null
+    }
+    if !mpd_status_ok(status) {
+        c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).add(b: Decimal, dc: mut DecCtx) ?Decimal {
+    return a.binary_op(b, mut dc, '+')
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).sub(b: Decimal, dc: mut DecCtx) ?Decimal {
+    return a.binary_op(b, mut dc, '-')
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).mul(b: Decimal, dc: mut DecCtx) ?Decimal {
+    return a.binary_op(b, mut dc, '*')
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).div(b: Decimal, dc: mut DecCtx) ?Decimal {
+    return a.binary_op(b, mut dc, '/')
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).pow(b: Decimal, dc: mut DecCtx) ?Decimal {
+    return a.binary_op(b, mut dc, '^')
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).neg(dc: mut DecCtx) ?Decimal {
+    let raw: ?Ptr<c::mpd_t> = c::mpd_new(mut dc.ctx)
+    if raw == null {
+        return null
+    }
+    var status: u32 = 0
+    c::mpd_qminus(raw, a.raw, dc.ctx, mut status)
+    if !mpd_status_ok(status) {
+        c::mpd_del(raw)
+        return null
+    }
+    return Decimal{ raw: raw }
+}
+
+#c(never_blocks)
+fn (d: mut Decimal)->cleanup() {
+    c::mpd_del(d.raw)
+}

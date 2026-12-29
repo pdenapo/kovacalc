@@ -1,0 +1,96 @@
+# kova_calc
+
+A small terminal calculator written in [Kova](https://github.com/kovalang-org/kova).
+
+It evaluates expressions with **exact decimal arithmetic** using [libmpdec](https://www.bytereef.org/mpdecimal/) (no floating-point), so results like `0.1 + 0.2` are exact. The interactive REPL is powered by [linenoise](https://github.com/antirez/linenoise) for line editing and history.
+
+## Features
+
+- Exact decimal calculations (libmpdec), not binary floating point.
+- Recursive-descent expression parser with standard operator precedence.
+- Interactive REPL with line editing and persistent history (`.kova_calc_history`).
+- Supported operators: `+`, `-`, `*`, `/`, `^` (power), unary `+`/`-`, and parentheses.
+- Clear error messages for invalid input and evaluation errors (e.g. division by zero).
+
+## Requirements
+
+- [Kova](https://github.com/kovalang-org/kova) `0.3.x`
+- `libmpdec` installed on the system (library and headers; e.g. provides `mpdecimal.h` and `-lmpdec`)
+- A C toolchain Kova can use for C interop (see Kova docs; on Linux, `clang`/`cc` as appropriate)
+
+`linenoise` is vendored in `vendor/linenoise/` and compiled as part of the build.
+
+## Build and run
+
+From the repository root:
+
+```sh
+# Run the interactive calculator
+kova run
+
+# Or build a binary
+kova build
+./kova-out/dev/kova_calc
+```
+
+Other useful commands:
+
+```sh
+kova check   # type/check the project
+kova test    # run tests
+```
+
+## Usage
+
+Start the calculator with `kova run`, then type expressions at the `>` prompt:
+
+```text
+kova_calc (decimal, libmpdec). Type 'help' for help, Ctrl-D to quit.
+> 0.1 + 0.2
+0.3
+> 0.1 + 0.2 * 0.3
+0.16
+> (1 + 2) ^ 3
+27
+> 2^3^2
+512
+> 10 / 4
+2.5
+> -3 + 5
+2
+> quit
+```
+
+Commands:
+
+- `help` — show help
+- `quit` / `exit` — exit
+- `Ctrl-D` — exit
+
+## Expression grammar / precedence
+
+From lowest to highest precedence:
+
+1. `+`, `-` — addition/subtraction (left-associative)
+2. `*`, `/` — multiplication/division (left-associative)
+3. `^` — power (right-associative, so `2^3^2` is `2^(3^2)`)
+4. unary `+`, `-`
+5. number literals and parenthesized expressions `( ... )`
+
+Numbers are parsed as decimals (e.g. `0.1`, `42`, `.5`-style forms are not required; use `0.5`).
+
+## Project structure
+
+```text
+c.h                 C declarations used by Kova (mpdecimal/linenoise)
+kova.toml           package + C link/source config
+src/main.kova       REPL and command handling
+src/decimal.kova    libmpdec-backed decimal type and operations
+src/parser.kova     recursive-descent parser and evaluation
+vendor/linenoise/   vendored linenoise C library
+```
+
+## Notes
+
+- Calculations use libmpdec with a default context precision of 50 significant digits and traps disabled (errors are reported instead).
+- This project intentionally avoids floating-point arithmetic for expression evaluation.
