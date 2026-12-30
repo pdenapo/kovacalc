@@ -132,4 +132,4 @@ vendor/linenoise/   vendored linenoise C library
 
 # LICENSE
 
-GPL v3 
+(C) 2027 Pablo De Nápoli - GPL v3 
