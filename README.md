@@ -129,3 +129,7 @@ vendor/linenoise/   vendored linenoise C library
 - Calculations use libmpdec with a default context precision of 50 significant digits and traps disabled (errors are reported instead).
 - This project intentionally avoids floating-point arithmetic for expression evaluation.
 - Locale mode affects number parsing and formatting (decimal/thousands separators come from libc `localeconv()`); the default mode uses `.` as decimal separator with no thousands grouping.
+
+# LICENSE
+
+GPL v3 
