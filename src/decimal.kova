@@ -120,6 +120,8 @@ fn (a: Decimal).binary_op(b: Decimal, dc: mut DecCtx, op: u8) ?Decimal {
         c::mpd_qdiv(raw, a.raw, b.raw, dc.ctx, mut status)
     } else if op == '^' {
         c::mpd_qpow(raw, a.raw, b.raw, dc.ctx, mut status)
+    } else if op == '%' {
+        c::mpd_qrem(raw, a.raw, b.raw, dc.ctx, mut status)
     } else {
         c::mpd_del(raw)
         return null
@@ -154,6 +156,11 @@ pub fn (a: Decimal).div(b: Decimal, dc: mut DecCtx) ?Decimal {
 #c(never_blocks)
 pub fn (a: Decimal).pow(b: Decimal, dc: mut DecCtx) ?Decimal {
     return a.binary_op(b, mut dc, '^')
+}
+
+#c(never_blocks)
+pub fn (a: Decimal).rem(b: Decimal, dc: mut DecCtx) ?Decimal {
+    return a.binary_op(b, mut dc, '%')
 }
 
 #c(never_blocks)

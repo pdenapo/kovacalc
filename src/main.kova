@@ -276,7 +276,7 @@ fn print_help(io: std::Io) !std::IoError {
     try stdout::print("  -a            Argentine mode shortcut (same as -l es_AR.UTF-8)\n", io)
     try stdout::print("  -h, --help    Show this help\n", io)
     try stdout::print("\n", io)
-    try stdout::print("Operators: + - * / ^  (and parentheses)\n", io)
+    try stdout::print("Operators: + - * / % ^  (and parentheses)\n", io)
     try stdout::print("Assignment: x := expr  (stores variable, returns value)\n", io)
     try stdout::print("Functions: abs sqrt ln log log10 exp sin cos tan\n", io)
     try stdout::print(
@@ -315,6 +315,7 @@ fn (initial_fmt: own NumFmt).run_repl(io: std::Io) !std::IoError {
     var dc = DecCtx.new()
     var st = SymTable.new()
     var fmt: NumFmt = own initial_fmt
+    var result_n: i64 = 0
     let hist = ".kova_calc_history"
     history_load(hist)
 
@@ -324,7 +325,7 @@ fn (initial_fmt: own NumFmt).run_repl(io: std::Io) !std::IoError {
     }
 
     for {
-        let line_opt: ?String = read_line("> ")
+        let line_opt: ?String = read_line("? ")
         if line_opt == null {
             try stdout::print("\n", io)
             break
@@ -400,7 +401,17 @@ fn (initial_fmt: own NumFmt).run_repl(io: std::Io) !std::IoError {
             if text == null {
                 try stdout::print("error: could not format result\n", io)
             } else {
-                try stdout::print("${format_num(text, fmt.clone())}\n", io)
+                result_n = result_n + 1
+                let label: String = "#${result_n}"
+                let copy: ?Decimal = result.dup()
+                if copy != null {
+                    st.vars->put(label.clone(), own copy)
+                }
+                let last_copy: ?Decimal = result.dup()
+                if last_copy != null {
+                    st.vars->put("#".clone(), own last_copy)
+                }
+                try stdout::print("${label} = ${format_num(text, fmt.clone())}\n", io)
             }
         } else {
             var msg = ""

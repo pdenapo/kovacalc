@@ -232,6 +232,27 @@ fn (p: mut Parser)->parse_primary(dc: mut DecCtx, st: mut SymTable) Decimal!Calc
         p->advance()
         return inner
     }
+    if ch == '#' {
+        p->advance()
+        var name: String = "#".clone()
+        for p.peek() != null {
+            let d: ?u8 = p.peek()
+            if d == null {
+                break
+            }
+            if is_digit(d) {
+                name->push(d)
+                p->advance()
+            } else {
+                break
+            }
+        }
+        let val: ?Decimal = st.get_var(name.clone())
+        if val == null {
+            return CalcError.UnknownName{ name: own name }
+        }
+        return val
+    }
     return CalcError.BadChar{ ch: ch }
 }
 
@@ -296,6 +317,14 @@ fn (p: mut Parser)->parse_term(dc: mut DecCtx, st: mut SymTable) Decimal!CalcErr
             p->advance()
             let right: Decimal = try p->parse_power(mut dc, mut st)
             let out: ?Decimal = left.div(right, mut dc)
+            if out == null {
+                return CalcError.Eval
+            }
+            left = own out
+        } else if ch == '%' {
+            p->advance()
+            let right: Decimal = try p->parse_power(mut dc, mut st)
+            let out: ?Decimal = left.rem(right, mut dc)
             if out == null {
                 return CalcError.Eval
             }

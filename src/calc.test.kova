@@ -145,3 +145,29 @@ test "argentine format with thousands" {
         eval_ok_fmt("1.234.567,89+0,01".clone(), mut dc, mut st, ar.clone()) == "1234567.90",
     )
 }
+
+test "modulo operator" {
+    var dc = DecCtx.new()
+    var st = SymTable.new()
+    testing::expect(eval_ok("6%5".clone(), mut dc, mut st) == "1")
+    testing::expect(eval_ok("7%4".clone(), mut dc, mut st) == "3")
+    testing::expect(eval_ok("10%3".clone(), mut dc, mut st) == "1")
+    testing::expect(eval_ok("5.5%2".clone(), mut dc, mut st) == "1.5")
+}
+
+test "hash result references" {
+    var dc = DecCtx.new()
+    var st = SymTable.new()
+    let one: ?Decimal = Decimal.from_i64(3, mut dc)
+    if one == null {
+        panic("no dec")
+    }
+    st.vars->put("#1".clone(), own one)
+    let last: ?Decimal = Decimal.from_i64(3, mut dc)
+    if last == null {
+        panic("no dec")
+    }
+    st.vars->put("#".clone(), own last)
+    testing::expect(eval_ok("#1+3".clone(), mut dc, mut st) == "6")
+    testing::expect(eval_ok("#*5".clone(), mut dc, mut st) == "15")
+}

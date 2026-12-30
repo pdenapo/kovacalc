@@ -10,10 +10,10 @@ It evaluates expressions with **exact decimal arithmetic** using [libmpdec](http
 - Recursive-descent expression parser with standard operator precedence.
 - Variables with assignment syntax: `x := 2`, `x := x + 1` (assignment returns the new value).
 - Built-in functions: `abs`, `sqrt`, `ln`, `log` (natural log), `log10`, `exp`, `sin`, `cos`, `tan`.
-- Interactive REPL with line editing and persistent history (`.kova_calc_history`).
+- Interactive REPL with line editing and persistent history (`.kova_calc_history`), pari/gp-style numbered results (`#1`, `#2`, ...) that can be reused (`#` = last result).
 - One-shot evaluation from the command line with `-e`.
 - Locale-aware number mode (decimal/thousands separators from libc locale), with an Argentine shortcut (`-a` / `\a`).
-- Supported operators: `+`, `-`, `*`, `/`, `^` (power), unary `+`/`-`, and parentheses.
+- Supported operators: `+`, `-`, `*`, `/`, `%` (remainder/mod), `^` (power), unary `+`/`-`, and parentheses.
 - Clear error messages for invalid input and evaluation errors (e.g. division by zero).
 
 ## Requirements
@@ -72,29 +72,25 @@ Options:
 
 ### Interactive REPL
 
-Start the calculator with `kova run`, then type expressions at the `>` prompt:
+Start the calculator with `kova run`, then type expressions at the `?` prompt. Each result is numbered (`#1`, `#2`, ...) and can be reused in later expressions:
 
 ```text
 kova_calc (decimal, libmpdec). Type 'help' for help, Ctrl-D to quit.
-> 0.1 + 0.2
-0.3
-> 0.1 + 0.2 * 0.3
-0.16
-> (1 + 2) ^ 3
-27
-> 2^3^2
-512
-> x := 2
-2
-> x := x + 1
-3
-> (x + 1) ^ 3
-64
-> sqrt(9)
-3
-> abs(-5)
-5
-> quit
+? 1+2
+#1 = 3
+? #1+3
+#2 = 6
+? #1*5
+#3 = 15
+? 0.1 + 0.2
+#4 = 0.3
+? x := 2
+#5 = 2
+? (x + #1) ^ 3
+#6 = 125
+? 6 % 5
+#7 = 1
+? quit
 ```
 
 REPL commands:
@@ -110,7 +106,7 @@ REPL commands:
 From lowest to highest precedence:
 
 1. `+`, `-` — addition/subtraction (left-associative)
-2. `*`, `/` — multiplication/division (left-associative)
+2. `*`, `/`, `%` — multiplication/division/remainder (left-associative)
 3. `^` — power (right-associative, so `2^3^2` is `2^(3^2)`)
 4. unary `+`, `-`
 5. number literals and parenthesized expressions `( ... )`
