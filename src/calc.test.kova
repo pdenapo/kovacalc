@@ -1,7 +1,7 @@
 import std::testing
 
 fn eval_ok(expr: String, dc: mut DecCtx, st: mut SymTable) String {
-    let r: Decimal!CalcError = eval_expr(expr, mut dc, mut st)
+    let r: Decimal!CalcError = eval_expr(expr, mut dc, mut st, NumFmt.default())
     if r.error != null {
         panic("eval_ok: unexpected error")
     }
@@ -13,8 +13,20 @@ fn eval_ok(expr: String, dc: mut DecCtx, st: mut SymTable) String {
 }
 
 fn eval_fails(expr: String, dc: mut DecCtx, st: mut SymTable) bool {
-    let r: Decimal!CalcError = eval_expr(expr, mut dc, mut st)
+    let r: Decimal!CalcError = eval_expr(expr, mut dc, mut st, NumFmt.default())
     return r.error != null
+}
+
+fn eval_ok_fmt(expr: String, dc: mut DecCtx, st: mut SymTable, fmt: NumFmt) String {
+    let r: Decimal!CalcError = eval_expr(expr, mut dc, mut st, fmt)
+    if r.error != null {
+        panic("eval_ok_fmt: unexpected error")
+    }
+    let text: ?String = r.to_sci()
+    if text == null {
+        panic("eval_ok_fmt: could not format result")
+    }
+    return text
 }
 
 test "exact decimal addition" {
@@ -113,4 +125,23 @@ test "errors" {
     testing::expect(eval_fails("hello".clone(), mut dc, mut st))
     testing::expect(eval_fails("".clone(), mut dc, mut st))
     testing::expect(eval_fails("nope(1)".clone(), mut dc, mut st))
+}
+
+test "argentine format parsing" {
+    var dc = DecCtx.new()
+    var st = SymTable.new()
+    let ar = NumFmt{ dec_sep: ",".clone(), thou_sep: ".".clone() }
+    testing::expect(eval_ok_fmt("0,1+0,2".clone(), mut dc, mut st, ar.clone()) == "0.3")
+    testing::expect(eval_ok_fmt("1.234,56+0,44".clone(), mut dc, mut st, ar.clone()) == "1235.00")
+    testing::expect(eval_ok_fmt("(1,5+2,5)*2".clone(), mut dc, mut st, ar.clone()) == "8.0")
+}
+
+test "argentine format with thousands" {
+    var dc = DecCtx.new()
+    var st = SymTable.new()
+    let ar = NumFmt{ dec_sep: ",".clone(), thou_sep: ".".clone() }
+    testing::expect(eval_ok_fmt("1.000+2.000".clone(), mut dc, mut st, ar.clone()) == "3000")
+    testing::expect(
+        eval_ok_fmt("1.234.567,89+0,01".clone(), mut dc, mut st, ar.clone()) == "1234567.90",
+    )
 }

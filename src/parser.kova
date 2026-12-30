@@ -1,5 +1,18 @@
 import std
 
+pub struct NumFmt {
+    dec_sep: String,
+    thou_sep: String,
+}
+
+pub fn NumFmt.default() NumFmt {
+    return NumFmt{ dec_sep: ".".clone(), thou_sep: "".clone() }
+}
+
+pub fn (f: NumFmt).is_default() bool {
+    return f.dec_sep == "." && f.thou_sep == ""
+}
+
 pub enum CalcError implements std::Error, std::Format {
     Empty,
     BadChar {
@@ -37,10 +50,11 @@ pub fn (e: CalcError).format(out: mut String) {
 struct Parser {
     src: String,
     pos: usize,
+    fmt: NumFmt,
 }
 
-fn Parser.new(src: own String) Parser {
-    return Parser{ src: own src, pos: 0 }
+fn Parser.new(src: own String, fmt: own NumFmt) Parser {
+    return Parser{ src: own src, pos: 0, fmt: own fmt }
 }
 
 fn (p: Parser).peek() ?u8 {
@@ -101,9 +115,28 @@ fn (p: mut Parser)->parse_ident() String {
 }
 
 fn (p: mut Parser)->parse_number(dc: mut DecCtx) Decimal!CalcError {
-    let start: usize = p.pos
     var saw_digit = false
-    var saw_dot = false
+    var saw_decimal = false
+    var text = ""
+
+    var dec_b: u8 = '.'
+    var has_dec: bool = false
+    if p.fmt.dec_sep.len() == 1 {
+        let d: ?u8 = p.fmt.dec_sep.get(0)
+        if d != null {
+            dec_b = d
+            has_dec = true
+        }
+    }
+    var thou_b: u8 = 0
+    var has_thou: bool = false
+    if p.fmt.thou_sep.len() == 1 {
+        let t: ?u8 = p.fmt.thou_sep.get(0)
+        if t != null {
+            thou_b = t
+            has_thou = true
+        }
+    }
 
     for p.peek() != null {
         let ch: ?u8 = p.peek()
@@ -112,12 +145,19 @@ fn (p: mut Parser)->parse_number(dc: mut DecCtx) Decimal!CalcError {
         }
         if is_digit(ch) {
             saw_digit = true
+            text->push(ch)
             p->advance()
-        } else if ch == '.' {
-            if saw_dot {
+        } else if has_dec && ch == dec_b {
+            if saw_decimal {
                 break
             }
-            saw_dot = true
+            saw_decimal = true
+            text->push('.')
+            p->advance()
+        } else if has_thou && ch == thou_b && !saw_decimal {
+            if !saw_digit {
+                break
+            }
             p->advance()
         } else {
             break
@@ -128,7 +168,6 @@ fn (p: mut Parser)->parse_number(dc: mut DecCtx) Decimal!CalcError {
         return CalcError.BadNumber
     }
 
-    let text: String = p.src[start..<p.pos].clone()
     let val: ?Decimal = Decimal.from_string(text, mut dc)
     if val == null {
         return CalcError.BadNumber
@@ -142,7 +181,16 @@ fn (p: mut Parser)->parse_primary(dc: mut DecCtx, st: mut SymTable) Decimal!Calc
     if ch == null {
         return CalcError.UnexpectedEnd
     }
-    if is_digit(ch) || ch == '.' {
+    var dec_b: u8 = '.'
+    var has_dec: bool = false
+    if p.fmt.dec_sep.len() == 1 {
+        let d: ?u8 = p.fmt.dec_sep.get(0)
+        if d != null {
+            dec_b = d
+            has_dec = true
+        }
+    }
+    if is_digit(ch) || (has_dec && ch == dec_b) {
         return try p->parse_number(mut dc)
     }
     if is_ident_start(ch) {
@@ -288,8 +336,8 @@ fn (p: mut Parser)->parse_expr(dc: mut DecCtx, st: mut SymTable) Decimal!CalcErr
     }
 }
 
-pub fn eval_expr(src: String, dc: mut DecCtx, st: mut SymTable) Decimal!CalcError {
-    var p = Parser.new(src.clone())
+pub fn eval_expr(src: String, dc: mut DecCtx, st: mut SymTable, fmt: NumFmt) Decimal!CalcError {
+    var p = Parser.new(src.clone(), fmt.clone())
     p->skip_spaces()
     if p.peek() == null {
         return CalcError.Empty

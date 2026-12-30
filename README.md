@@ -11,6 +11,8 @@ It evaluates expressions with **exact decimal arithmetic** using [libmpdec](http
 - Variables with assignment syntax: `x := 2`, `x := x + 1` (assignment returns the new value).
 - Built-in functions: `abs`, `sqrt`, `ln`, `log` (natural log), `log10`, `exp`, `sin`, `cos`, `tan`.
 - Interactive REPL with line editing and persistent history (`.kova_calc_history`).
+- One-shot evaluation from the command line with `-e`.
+- Locale-aware number mode (decimal/thousands separators from libc locale), with an Argentine shortcut (`-a` / `\a`).
 - Supported operators: `+`, `-`, `*`, `/`, `^` (power), unary `+`/`-`, and parentheses.
 - Clear error messages for invalid input and evaluation errors (e.g. division by zero).
 
@@ -44,6 +46,32 @@ kova test    # run tests
 
 ## Usage
 
+### Command line
+
+Evaluate an expression directly:
+
+```sh
+kova_calc -e "1+2"
+# 3
+
+kova_calc -a -e "0,1+0,2"
+# 0,3
+
+kova_calc -l es_AR.UTF-8 -e "1234567,89"
+# 1.234.567,89
+
+kova_calc -h
+```
+
+Options:
+
+- `-e "<expr>"` — evaluate an expression and print the result
+- `-l [locale]` — use numeric separators from a libc locale (e.g. `es_AR.UTF-8`); with no argument uses the system locale
+- `-a` — Argentine mode shortcut (equivalent to `-l es_AR.UTF-8`)
+- `-h`, `--help` — show help
+
+### Interactive REPL
+
 Start the calculator with `kova run`, then type expressions at the `>` prompt:
 
 ```text
@@ -69,9 +97,11 @@ kova_calc (decimal, libmpdec). Type 'help' for help, Ctrl-D to quit.
 > quit
 ```
 
-Commands:
+REPL commands:
 
 - `help` — show help
+- `\a` — toggle Argentine number mode on/off
+- `\l <locale>` — set numeric locale (e.g. `es_AR.UTF-8`); `\l` uses the system locale; `\l off` restores default
 - `quit` / `exit` — exit
 - `Ctrl-D` — exit
 
@@ -102,3 +132,4 @@ vendor/linenoise/   vendored linenoise C library
 
 - Calculations use libmpdec with a default context precision of 50 significant digits and traps disabled (errors are reported instead).
 - This project intentionally avoids floating-point arithmetic for expression evaluation.
+- Locale mode affects number parsing and formatting (decimal/thousands separators come from libc `localeconv()`); the default mode uses `.` as decimal separator with no thousands grouping.
