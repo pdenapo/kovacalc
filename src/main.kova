@@ -1,6 +1,7 @@
 import c
 import std
 import std::ptr
+import std::stderr
 import std::stdout
 
 #c(never_blocks)
@@ -45,15 +46,52 @@ fn history_save(path: String) {
     c::linenoiseHistorySave(cstr)
 }
 
+#c(never_blocks)
+fn c_exit(code: i32) {
+    c::exit(code)
+}
+
 fn print_help(io: std::Io) !std::IoError {
     try stdout::print("kova_calc - decimal calculator\n", io)
+    try stdout::print("\n", io)
+    try stdout::print("Usage:\n", io)
+    try stdout::print("  kova_calc                 Start interactive REPL\n", io)
+    try stdout::print("  kova_calc -e \"<expr>\"     Evaluate expression and print result\n", io)
+    try stdout::print("  kova_calc -h              Show this help\n", io)
+    try stdout::print("\n", io)
     try stdout::print("Operators: + - * / ^  (and parentheses)\n", io)
     try stdout::print("Assignment: x := expr  (stores variable, returns value)\n", io)
     try stdout::print("Functions: abs sqrt ln log log10 exp sin cos tan\n", io)
     try stdout::print("Commands: help, quit, exit\n", io)
 }
 
-fn main(io: std::Io) !std::IoError {
+fn run_eval(expr: String, io: std::Io) !std::IoError {
+    var dc = DecCtx.new()
+    var st = SymTable.new()
+    let trimmed: String = expr.trim()
+    if trimmed.len() == 0 {
+        stderr::print("error: empty expression\n", io)
+        c_exit(1)
+        return
+    }
+    let result: Decimal!CalcError = eval_expr(trimmed.clone(), mut dc, mut st)
+    if result.error == null {
+        let text: ?String = result.to_sci()
+        if text == null {
+            stderr::print("error: could not format result\n", io)
+            c_exit(1)
+        } else {
+            try stdout::print("${text}\n", io)
+        }
+    } else {
+        var msg = ""
+        result.error.format(mut msg)
+        stderr::print("error: ${msg}\n", io)
+        c_exit(1)
+    }
+}
+
+fn run_repl(io: std::Io) !std::IoError {
     var dc = DecCtx.new()
     var st = SymTable.new()
     let hist = ".kova_calc_history"
@@ -101,4 +139,30 @@ fn main(io: std::Io) !std::IoError {
     }
 
     history_save(hist)
+}
+
+fn main(args: []String, io: std::Io) !std::IoError {
+    if args.len() <= 1 {
+        try run_repl(io)
+        return
+    }
+
+    let arg: String = args[1]
+    if arg == "-h" || arg == "--help" {
+        try print_help(io)
+        return
+    }
+    if arg == "-e" {
+        if args.len() < 3 {
+            stderr::print("error: -e requires an expression\n", io)
+            c_exit(1)
+            return
+        }
+        try run_eval(args[2].clone(), io)
+        return
+    }
+
+    stderr::print("error: unknown argument: ${arg}\n", io)
+    stderr::print("Try 'kova_calc -h' for help.\n", io)
+    c_exit(1)
 }
