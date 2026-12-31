@@ -1,0 +1,22 @@
+import c
+import std::ptr
+
+// linenoise needs a Unix terminal, so Windows reads plain lines and keeps no history file.
+#c(never_blocks)
+fn read_line(prompt: String) ?String {
+    let cprompt: ?ptr::CString = ptr::CString.from(prompt.clone())
+    if cprompt == null {
+        return null
+    }
+    let raw: ?Ptr<u8> = c::kova_read_line(cprompt)
+    if raw == null {
+        return null
+    }
+    return ptr::read_string(raw)
+}
+
+fn history_add(_: String) {}
+
+fn history_load(_: String) {}
+
+fn history_save(_: String) {}

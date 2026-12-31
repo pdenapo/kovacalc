@@ -5,48 +5,6 @@ import std::stderr
 import std::stdout
 
 #c(never_blocks)
-fn read_line(prompt: String) ?String {
-    let cprompt: ?ptr::CString = ptr::CString.from(prompt.clone())
-    if cprompt == null {
-        return null
-    }
-    let raw: ?Ptr<u8> = c::linenoise(cprompt)
-    if raw == null {
-        return null
-    }
-    let line: ?String = ptr::read_string(raw)
-    c::linenoiseFree(raw)
-    return line
-}
-
-#c(never_blocks)
-fn history_add(line: String) {
-    let cstr: ?ptr::CString = ptr::CString.from(line.clone())
-    if cstr == null {
-        return
-    }
-    c::linenoiseHistoryAdd(cstr)
-}
-
-#c(never_blocks)
-fn history_load(path: String) {
-    let cstr: ?ptr::CString = ptr::CString.from(path.clone())
-    if cstr == null {
-        return
-    }
-    c::linenoiseHistoryLoad(cstr)
-}
-
-#c(never_blocks)
-fn history_save(path: String) {
-    let cstr: ?ptr::CString = ptr::CString.from(path.clone())
-    if cstr == null {
-        return
-    }
-    c::linenoiseHistorySave(cstr)
-}
-
-#c(never_blocks)
 fn c_exit(code: i32) {
     c::exit(code)
 }

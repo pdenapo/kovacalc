@@ -18,11 +18,11 @@ It evaluates expressions with **exact decimal arithmetic** using [libmpdec](http
 
 ## Requirements
 
-- [Kova](https://github.com/kovalang-org/kova) `0.3.x`
+- [Kova](https://github.com/kovalang-org/kova) `0.4.x`
 - `libmpdec` installed on the system (library and headers; e.g. provides `mpdecimal.h` and `-lmpdec`)
 - A C toolchain Kova can use for C interop (see Kova docs; on Linux, `clang`/`cc` as appropriate)
 
-`linenoise` is vendored in `vendor/linenoise/` and compiled as part of the build.
+`linenoise` is vendored in `vendor/linenoise/` and compiled as part of the build on Linux and macOS.
 
 ## Build and run
 
@@ -119,6 +119,7 @@ Numbers are parsed as decimals (e.g. `0.1`, `42`, `.5`-style forms are not requi
 c.h                 C declarations used by Kova (mpdecimal/linenoise)
 kova.toml           package + C link/source config
 src/main.kova       REPL and command handling
+src/line.*.kova     line input per platform: linenoise on Linux and macOS, plain lines on Windows
 src/decimal.kova    libmpdec-backed decimal type and operations
 src/parser.kova     recursive-descent parser and evaluation
 vendor/linenoise/   vendored linenoise C library

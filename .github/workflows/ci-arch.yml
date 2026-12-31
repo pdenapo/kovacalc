@@ -22,9 +22,9 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install Kova 0.3.2
+      - name: Install Kova 0.4.0
         run: |
-          curl -fsSL -o /tmp/kova.tar.gz https://github.com/kovalang-org/kova/releases/download/v0.3.2/kova-linux-x86_64.tar.gz
+          curl -fsSL -o /tmp/kova.tar.gz https://github.com/kovalang-org/kova/releases/download/v0.4.0/kova-linux-x86_64.tar.gz
           mkdir -p /opt/kova
           tar -xzf /tmp/kova.tar.gz -C /opt/kova --strip-components=1
           echo "/opt/kova" >> "$GITHUB_PATH"
