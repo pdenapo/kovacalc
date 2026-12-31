@@ -1,5 +1,7 @@
 #include <mpdecimal.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <locale.h>
 #include "vendor/linenoise/linenoise.h"
 
@@ -20,4 +22,14 @@ static inline const char* kova_locale_decimal_point(void) {
 static inline const char* kova_locale_thousands_sep(void) {
     struct lconv* lc = localeconv();
     return (lc && lc->thousands_sep) ? lc->thousands_sep : "";
+}
+
+/* A plain line without its newline, for Windows, which linenoise doesn't support. */
+static inline const char* kova_read_line(const char* prompt) {
+    static char line[4096];
+    fputs(prompt, stdout);
+    fflush(stdout);
+    if (!fgets(line, sizeof line, stdin)) return NULL;
+    line[strcspn(line, "\r\n")] = '\0';
+    return line;
 }

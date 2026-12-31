@@ -6,7 +6,7 @@ Guidance for agents working on this repository.
 
 `kova_calc` is a small terminal calculator written in [Kova](https://github.com/kovalang-org/kova). It evaluates arithmetic expressions using **exact decimal arithmetic** (no floating point) via `libmpdec`, and provides an interactive REPL via `linenoise`.
 
-- Language/toolchain: Kova (`kova 0.3.x`)
+- Language/toolchain: Kova (`kova 0.4.x`)
 - Package manifest: `kova.toml`
 - Platform: Linux (links against system `libmpdec`)
 
@@ -19,7 +19,9 @@ Guidance for agents working on this repository.
 ├── c.h                         # C header imported by Kova as `import c` (mpdecimal + linenoise + helpers)
 ├── kova.toml                   # package manifest and C build/link config
 ├── src/
-│   ├── main.kova               # REPL entry point (linenoise, history, command loop)
+│   ├── main.kova               # REPL entry point (command loop)
+│   ├── line.linux.macos.kova   # line input and history with linenoise
+│   ├── line.windows.kova       # plain line input, no history file
 │   ├── decimal.kova            # libmpdec wrapper (DecCtx, Decimal handle, arithmetic, math funcs)
 │   ├── symbols.kova            # symbol table for variables
 │   ├── parser.kova             # recursive-descent parser + CalcError + eval_expr
@@ -60,7 +62,7 @@ C interop is declared through `c.h` and configured in `kova.toml`:
 - `c.h` includes `<mpdecimal.h>` and `"vendor/linenoise/linenoise.h"`. It also defines a small `static inline` helper `mpd_free_str(char*)` because `mpd_free` is a C global function pointer (C globals are not directly reachable from Kova).
 - `kova.toml`:
   - `libs = ["mpdec", "m"]` (linked as `-lmpdec -lm`)
-  - `sources = ["vendor/linenoise/linenoise.c"]` (compiled with the program)
+  - `sources = ["vendor/linenoise/linenoise.c"]` in `[c.linux]` and `[c.macos]` (compiled with the program there)
 - Kova code accesses C symbols via `import c` and `c::name` (e.g. `c::mpd_qadd`, `c::linenoise`).
 - A function/test whose body reaches a `c::...`/`ptr::call` needs a C call mark (`#c(never_blocks)`, `#c(blocks)`, or `#c(thread_bound)`). The decimal/linenoise wrappers use `#c(never_blocks)`.
 - C strings: convert Kova `String` to `ptr::CString` for `const char*` params; read C `char*` results with `ptr::read_string` and free them with the appropriate C free function (`c::mpd_free_str` for mpdec strings, `c::linenoiseFree` for linenoise).
